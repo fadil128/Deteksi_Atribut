@@ -3,8 +3,8 @@ import { YOLO, annotate } from "@ultralytics/yolo";
 /**
  * UniformCheck: in-browser uniform attribute detection
  * ----------------------------------------------------
- * Keep the default model in ./models/ so the app works from a GitHub Pages
- * project site (including repositories served below /<repository-name>/).
+ * The model loads automatically on page open. Put best.onnx next to index.html
+ * or inside ./models/ (see CONFIG.modelCandidates); both work on GitHub Pages too.
  *
  * Uniform logic: the model's class names are matched against the keyword lists
  * in CONFIG.attributeClasses. If your custom model uses other class names
@@ -13,15 +13,17 @@ import { YOLO, annotate } from "@ultralytics/yolo";
  * report a complete uniform. Use a model trained on both classes.
  */
 const CONFIG = Object.freeze({
-  defaultModelPath: "models/yolo26n.onnx",
+  // Tried in this order; the first one that loads wins.
+  // Put best.onnx next to index.html, or inside ./models/.
+  modelCandidates: Object.freeze(["best.onnx", "models/best.onnx"]),
   defaultConfidence: 0.25,
   defaultLang: "id",
   // Camera frames flicker; an attribute counts as present this long after it was last seen.
   attributeHoldMs: 700,
   // Whole-word matches against the detected class name (split on non-letters).
   attributeClasses: Object.freeze({
-    tie: ["tie", "necktie", "dasi"],
-    hat: ["hat", "cap", "topi"],
+    tie: ["tie", "ties", "necktie", "dasi"],
+    hat: ["hat", "hats", "cap", "caps", "topi"],
   }),
   // A class such as "no_tie" or "tanpa_topi" must not count as the attribute being worn.
   negationWords: ["no", "non", "without", "tanpa", "missing"],
@@ -50,7 +52,7 @@ const I18N = {
     "attr.missing": "Belum terdeteksi",
     "attr.unknown": "—",
     "verdict.idle.title": "Belum ada pemeriksaan",
-    "verdict.idle.desc": "Muat model, lalu nyalakan kamera atau pilih foto untuk memeriksa dasi dan topi.",
+    "verdict.idle.desc": "Setelah model siap, nyalakan kamera atau pilih foto untuk memeriksa dasi dan topi.",
     "verdict.none.title": "Atribut belum terdeteksi",
     "verdict.none.desc": "Dasi dan topi tidak terlihat. Pastikan siswa tampak jelas di dalam gambar.",
     "verdict.complete.title": "Atribut lengkap",
@@ -62,7 +64,8 @@ const I18N = {
     "live.title": "Pemeriksaan langsung",
     "btn.clear": "Hapus pratinjau",
     "empty.title": "Belum ada yang diperiksa",
-    "empty.desc": "Muat model, lalu nyalakan kamera atau pilih foto.",
+    "empty.desc": "Model dimuat otomatis. Setelah siap, nyalakan kamera atau pilih foto.",
+    "btn.retry": "Coba lagi",
     "btn.startCamera": "Nyalakan kamera",
     "btn.stopCamera": "Matikan kamera",
     "metric.group": "Metrik deteksi",
@@ -72,16 +75,6 @@ const I18N = {
     "metric.inferenceFoot": "Eksekusi model per frame",
     "metric.fps": "Frame rate",
     "metric.fpsFoot": "Perkiraan kecepatan langsung",
-    "model.title": "Model",
-    "field.path": "Lokasi model",
-    "field.pathNote": "Letakkan file ONNX di folder <code>models/</code>, atau pilih file lokal di bawah. <a class=\"inline-link\" href=\"https://huggingface.co/prithivMLmods/YOLO26-ONNX/resolve/main/yolo26n/yolo26n.onnx\" target=\"_blank\" rel=\"noreferrer\">Unduh YOLO26n ONNX ↗</a>",
-    "field.otherModel": "Gunakan model lain",
-    "field.optional": "Opsional",
-    "field.chooseOnnx": "Pilih file ONNX",
-    "field.localFile": "File lokal, .onnx",
-    "btn.loadModel": "Muat model",
-    "btn.reloadModel": "Muat ulang model",
-    "btn.loading": "Memuat model…",
     "settings.title": "Pengaturan",
     "field.confidence": "Ambang kepercayaan",
     "range.low": "Lebih banyak deteksi",
@@ -90,7 +83,7 @@ const I18N = {
     "cam.back": "Kamera belakang (ponsel)",
     "cam.front": "Kamera depan",
     "photo.title": "Periksa foto",
-    "photo.note": "Jalankan satu foto lewat model yang sudah dimuat dan lihat hasilnya.",
+    "photo.note": "Jalankan satu foto lewat model dan lihat hasilnya.",
     "btn.choosePhoto": "Pilih foto",
     "results.title": "Hasil",
     "footer.note": "Deteksi berjalan lokal di browser Anda. File model dan runtime dimuat sesuai kebutuhan.",
@@ -106,17 +99,16 @@ const I18N = {
     "mode.camError": "Kamera bermasalah",
     "mode.photo": "Periksa foto",
     "hint.default": "Media Anda tetap berada di sesi browser ini.",
-    "hint.modelLoaded": "Model dimuat. Pilih kamera atau foto untuk memulai.",
+    "hint.modelLoaded": "Model siap. Pilih kamera atau foto untuk memulai.",
     "hint.live": "Frame langsung diproses secara lokal di browser ini.",
     "hint.camOff": "Kamera mati. Model siap untuk input lain.",
     "hint.photo": "Foto lokal: {name}",
     "status.waiting": "Menunggu model dimuat",
-    "status.loadingModel": "Memuat model dan menyiapkan runtime browser…",
-    "status.modelFailed": "Gagal memuat model: {msg}",
-    "status.modelFailedGeneric": "Gagal memuat model. Periksa file model lalu coba lagi.",
+    "status.loadingModel": "Memuat model AI secara otomatis…",
+    "status.modelFailed": "Gagal memuat model ({files}). Coba buka alamat itu langsung di browser. Jika tidak mengunduh file, best.onnx belum ada di folder yang sama dengan index.html atau di folder models/. Detail: {msg}",
     "status.modelReady": "Model siap. Nyalakan kamera atau periksa foto.",
     "status.waitInput": "Model siap. Menunggu input.",
-    "status.loadFirst": "Muat model sebelum menyalakan kamera.",
+    "status.loadFirst": "Tunggu model selesai dimuat sebelum menyalakan kamera.",
     "status.noCamera": "Akses kamera tidak tersedia. Gunakan HTTPS atau localhost, atau periksa foto.",
     "status.requestPerm": "Meminta izin kamera…",
     "status.cameraActive": "Kamera aktif. Memeriksa atribut…",
@@ -152,7 +144,7 @@ const I18N = {
     "attr.missing": "Not detected",
     "attr.unknown": "—",
     "verdict.idle.title": "No check yet",
-    "verdict.idle.desc": "Load a model, then start your camera or choose a photo to check the tie and hat.",
+    "verdict.idle.desc": "Once the model is ready, start your camera or choose a photo to check the tie and hat.",
     "verdict.none.title": "No attributes detected",
     "verdict.none.desc": "Neither a tie nor a hat is visible. Make sure the student is clearly in the frame.",
     "verdict.complete.title": "Attributes complete",
@@ -164,7 +156,8 @@ const I18N = {
     "live.title": "Live check",
     "btn.clear": "Clear preview",
     "empty.title": "Nothing to check yet",
-    "empty.desc": "Load a model, then start your camera or choose a photo.",
+    "empty.desc": "The model loads automatically. Once it is ready, start your camera or choose a photo.",
+    "btn.retry": "Try again",
     "btn.startCamera": "Start camera",
     "btn.stopCamera": "Stop camera",
     "metric.group": "Detection metrics",
@@ -174,16 +167,6 @@ const I18N = {
     "metric.inferenceFoot": "Model execution per frame",
     "metric.fps": "Frame rate",
     "metric.fpsFoot": "Approximate live speed",
-    "model.title": "Model",
-    "field.path": "Model path",
-    "field.pathNote": "Put your ONNX file in the <code>models/</code> folder, or pick a local file below. <a class=\"inline-link\" href=\"https://huggingface.co/prithivMLmods/YOLO26-ONNX/resolve/main/yolo26n/yolo26n.onnx\" target=\"_blank\" rel=\"noreferrer\">Download YOLO26n ONNX ↗</a>",
-    "field.otherModel": "Use a different model",
-    "field.optional": "Optional",
-    "field.chooseOnnx": "Choose an ONNX file",
-    "field.localFile": "Local file, .onnx",
-    "btn.loadModel": "Load model",
-    "btn.reloadModel": "Reload model",
-    "btn.loading": "Loading model…",
     "settings.title": "Settings",
     "field.confidence": "Confidence threshold",
     "range.low": "More detections",
@@ -192,7 +175,7 @@ const I18N = {
     "cam.back": "Back camera (mobile)",
     "cam.front": "Front camera",
     "photo.title": "Check a photo",
-    "photo.note": "Run one photo through the loaded model and review what it finds.",
+    "photo.note": "Run one photo through the model and review what it finds.",
     "btn.choosePhoto": "Choose photo",
     "results.title": "Results",
     "footer.note": "Detection runs locally in your browser. Model and runtime files load as needed.",
@@ -213,12 +196,11 @@ const I18N = {
     "hint.camOff": "Camera is off. Your model is ready for another input.",
     "hint.photo": "Local photo: {name}",
     "status.waiting": "Waiting for model initialization",
-    "status.loadingModel": "Loading model and initializing browser runtime…",
-    "status.modelFailed": "Model load failed: {msg}",
-    "status.modelFailedGeneric": "Model load failed. Check the model file and try again.",
+    "status.loadingModel": "Loading the AI model automatically…",
+    "status.modelFailed": "Model load failed ({files}). Try opening that address directly in the browser. If it does not download a file, best.onnx is not next to index.html or in the models/ folder. Details: {msg}",
     "status.modelReady": "Model ready. Start a camera session or check a photo.",
     "status.waitInput": "Model ready. Waiting for input.",
-    "status.loadFirst": "Load a model before starting the camera.",
+    "status.loadFirst": "Wait for the model to finish loading before starting the camera.",
     "status.noCamera": "Camera access is unavailable. Use HTTPS or localhost, or check a photo instead.",
     "status.requestPerm": "Requesting camera permission…",
     "status.cameraActive": "Camera active. Checking attributes…",
@@ -275,11 +257,7 @@ const elements = {
   deviceState: $("#device-state"),
   previewMode: $("#preview-mode"),
   previewHint: $("#preview-hint-text"),
-  modelPath: $("#model-path"),
-  modelFile: $("#model-file"),
-  modelFileLabel: $("#model-file-label"),
-  loadModel: $("#load-model"),
-  loadModelLabel: $("#load-model-label"),
+  retryModel: $("#retry-model"),
   startCamera: $("#start-camera"),
   stopCamera: $("#stop-camera"),
   cameraFacing: $("#camera-facing"),
@@ -319,8 +297,6 @@ const state = {
   device: null,
   mode: { key: "mode.standby", live: false },
   hint: { key: "hint.default", params: {} },
-  loadLabelKey: "btn.loadModel",
-  modelFileName: null,
   list: { kind: "message", key: "list.empty" },
   lastResults: null,
   // Uniform check
@@ -370,19 +346,6 @@ function setPreviewMode(key, live = false) {
 function setHint(key, params = {}) {
   state.hint = { key, params };
   elements.previewHint.textContent = t(key, params);
-}
-
-function renderLoadLabel() {
-  elements.loadModelLabel.textContent = t(state.loadLabelKey);
-}
-
-function setLoadLabel(key) {
-  state.loadLabelKey = key;
-  renderLoadLabel();
-}
-
-function renderModelFileLabel() {
-  elements.modelFileLabel.textContent = state.modelFileName || t("field.chooseOnnx");
 }
 
 function setStageAspect(width, height) {
@@ -602,18 +565,25 @@ async function loadModel() {
   if (state.isLoading) return;
 
   state.isLoading = true;
-  elements.loadModel.disabled = true;
-  setLoadLabel("btn.loading");
+  elements.retryModel.hidden = true;
   setStatus("status.loadingModel", "loading");
   setModelPill("pill.model.loading");
+  let failed = false;
 
   try {
-    const selectedFile = elements.modelFile.files?.[0];
-    const typedPath = elements.modelPath.value.trim() || CONFIG.defaultModelPath;
-    const modelSource = selectedFile || new URL(typedPath.replace(/^\.\//, ""), import.meta.url).href;
-
     // Automatic device selection prefers WebGPU when available and falls back to CPU/WASM.
-    const loadedModel = await YOLO.load(modelSource, { device: "auto" });
+    let loadedModel = null;
+    let lastError = null;
+    for (const candidate of CONFIG.modelCandidates) {
+      try {
+        loadedModel = await YOLO.load(new URL(candidate, import.meta.url).href, { device: "auto" });
+        break;
+      } catch (error) {
+        lastError = error;
+        console.warn(`Could not load ${candidate}:`, error);
+      }
+    }
+    if (!loadedModel) throw lastError ?? new Error("No model file found");
     state.model = loadedModel;
     state.device = String(loadedModel.device || "auto").toUpperCase();
 
@@ -623,13 +593,13 @@ async function loadModel() {
     setStatus("status.modelReady", "ready");
     setHint("hint.modelLoaded");
   } catch (error) {
+    failed = true;
     console.error("Model load failed:", error);
     setModelPill("pill.model.error");
-    setStatus(error?.message ? "status.modelFailed" : "status.modelFailedGeneric", "error", { msg: error?.message });
+    setStatus("status.modelFailed", "error", { files: CONFIG.modelCandidates.map((path) => new URL(path, import.meta.url).href).join(" , "), msg: error?.message || t("common.unknown") });
   } finally {
     state.isLoading = false;
-    elements.loadModel.disabled = false;
-    setLoadLabel(state.model ? "btn.reloadModel" : "btn.loadModel");
+    elements.retryModel.hidden = !failed;
   }
 }
 
@@ -800,8 +770,6 @@ function applyLanguage() {
   renderPills();
   renderPreviewMode();
   elements.previewHint.textContent = t(state.hint.key, state.hint.params);
-  renderLoadLabel();
-  renderModelFileLabel();
   renderList();
   renderVerdict();
 }
@@ -815,7 +783,7 @@ function setLanguage(next) {
 
 /* ---------- UI events ---------- */
 
-elements.loadModel.addEventListener("click", loadModel);
+elements.retryModel.addEventListener("click", loadModel);
 elements.startCamera.addEventListener("click", startCamera);
 elements.stopCamera.addEventListener("click", () => {
   stopCamera();
@@ -829,11 +797,6 @@ elements.imageFile.addEventListener("change", (event) => {
   if (file) analyzeImage(file);
   event.target.value = "";
 });
-elements.modelFile.addEventListener("change", (event) => {
-  const file = event.target.files?.[0];
-  state.modelFileName = file ? file.name : null;
-  renderModelFileLabel();
-});
 elements.confidence.addEventListener("input", () => {
   elements.confidenceValue.value = Number(elements.confidence.value).toFixed(2);
   elements.confidenceValue.textContent = Number(elements.confidence.value).toFixed(2);
@@ -845,10 +808,11 @@ for (const button of elements.langButtons) {
   button.addEventListener("click", () => setLanguage(button.dataset.lang));
 }
 
-// Initialize the confidence readout, language and neutral empty state.
+// Initialize the confidence readout, language and neutral empty state, then load the model automatically.
 elements.confidence.value = String(CONFIG.defaultConfidence);
 elements.confidenceValue.value = CONFIG.defaultConfidence.toFixed(2);
 elements.confidenceValue.textContent = CONFIG.defaultConfidence.toFixed(2);
 setHint("hint.default");
 clearDetections();
 applyLanguage();
+loadModel();
