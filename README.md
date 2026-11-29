@@ -6,6 +6,9 @@
 
 # Bahasa Indonesia
 
+---
+## Apa itu UniformCheck? 
+
 UniformCheck adalah proyek berbasis **Artificial Intelligence (AI)** dan **Computer Vision** yang dikembangkan untuk mendeteksi atribut seragam sekolah, khususnya dasi dan topi, menggunakan algoritma YOLO.
 
 Proyek ini bertujuan membantu pemeriksaan kelengkapan atribut sekolah melalui teknologi deteksi objek secara otomatis. Seluruh proses deteksi berjalan **di browser pengguna**, tanpa server inferensi, sehingga gambar tidak pernah dikirim ke mana pun.
@@ -176,6 +179,9 @@ Kamera di HP hanya bisa dipakai pada alamat **HTTPS** atau `localhost`. Alamat j
 ---
 
 # English
+
+---
+## What is UniformCheck? 
 
 UniformCheck is a project based on **Artificial Intelligence (AI)** and **Computer Vision**, built to detect school uniform attributes, specifically ties and hats, using the YOLO algorithm.
 
